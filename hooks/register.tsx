@@ -1,6 +1,6 @@
 // Ticker theme: a white page with one stock's day drawn as a single soft line, yesterday's close (or today's open
-// when there is none) and the price now. The price is fetched again every ten seconds from 4 am to 8 pm New York
-// time, and the picture is drawn again only when it changed.
+// when there is none) and the price now. The price is fetched again every ten seconds from Sunday 9 pm to Friday 8 pm
+// New York time, except 8 pm to 9 pm each weeknight, and the picture is drawn again only when it changed.
 
 import type { EngineInterface, Register, ThemeSetArgs } from 'claude-code'
 
@@ -109,7 +109,7 @@ async function refresh($: EngineInterface): Promise<void> {
     if (closed === undefined) {
       const note = opensNote(now)
 
-      // A weeknight keeps the day, in gray. A longer close, such as a weekend, shows the week.
+      // The weeknight pause keeps the day, in gray. A longer close, such as a weekend, shows the week.
       if (nextOpen(now) - now > NIGHT_MS) {
         const week = await latestWeek($, now)
 

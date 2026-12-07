@@ -65,13 +65,26 @@ export function isFresh(saved: unknown, symbol: string, now: number, maxAgeMs: n
   return typeof entry?.at === 'number' && entry.quote?.symbol === symbol && now - entry.at < maxAgeMs
 }
 
-/** True from 4 am to 8 pm New York time on weekdays: the pre-market, the regular session and after-hours. */
+/**
+ * True during the 23/5 schedule, New York time: from Sunday 9 pm to Friday 8 pm (the overnight session, the
+ * pre-market, the regular session and after-hours), except the hour from 8 pm to 9 pm each weeknight.
+ */
 export function isTradingHours(now: number): boolean {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(now)
   const weekday = parts.find(part => part.type === 'weekday')?.value
   const hour = Number(parts.find(part => part.type === 'hour')?.value)
 
-  return weekday !== 'Sat' && weekday !== 'Sun' && hour >= 4 && hour < 20
+  if (weekday === 'Sat') {
+    return false
+  }
+  if (weekday === 'Sun') {
+    return hour >= 21
+  }
+  if (weekday === 'Fri') {
+    return hour < 20
+  }
+
+  return hour !== 20
 }
 
 /** The last five trading days of one stock, for when the market is closed: each day's open, then its price every 15 minutes up to the close. */
@@ -117,7 +130,7 @@ export function readWeek(text: string): Week | undefined {
 /** About when trading starts again: the first whole hour from now that is in trading hours. */
 export function nextOpen(now: number): number {
   const hour = 60 * 60 * 1000
-  let at = now
+  let at = isTradingHours(now) ? now : Math.ceil(now / hour) * hour
 
   while (!isTradingHours(at) && at - now < 4 * 24 * hour) {
     at += hour
@@ -126,9 +139,9 @@ export function nextOpen(now: number): number {
   return at
 }
 
-/** When trading starts again, as a short note such as "closed · opens Mon 4:00 am". */
+/** When trading starts again, as a short note such as "closed · opens Sun 9:00 pm". */
 export function opensNote(now: number): string {
   const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(nextOpen(now))
 
-  return `closed · opens ${weekday} 4:00 am`
+  return `closed · opens ${weekday} 9:00 pm`
 }

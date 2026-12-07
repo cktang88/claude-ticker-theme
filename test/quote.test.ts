@@ -74,12 +74,20 @@ test('uses a quote another session saved only while it is recent and for the sam
   expect(isFresh(undefined, 'ANT', 2000, 9000)).toBe(false)
 })
 
-test('trades from 4 am to 8 pm New York time on weekdays', () => {
-  expect(isTradingHours(Date.parse('2026-11-19T08:59:00Z'))).toBe(false)
-  expect(isTradingHours(Date.parse('2026-11-19T09:00:00Z'))).toBe(true)
+test('trades 23/5 New York time: Sunday 9 pm to Friday 8 pm, pausing 8 pm to 9 pm each weeknight', () => {
+  // Thursday 2026-11-19, New York is UTC-5.
+  expect(isTradingHours(Date.parse('2026-11-19T08:59:00Z'))).toBe(true)
+  expect(isTradingHours(Date.parse('2026-11-19T14:30:00Z'))).toBe(true)
   expect(isTradingHours(Date.parse('2026-11-20T00:59:00Z'))).toBe(true)
   expect(isTradingHours(Date.parse('2026-11-20T01:00:00Z'))).toBe(false)
+  expect(isTradingHours(Date.parse('2026-11-20T01:59:00Z'))).toBe(false)
+  expect(isTradingHours(Date.parse('2026-11-20T02:00:00Z'))).toBe(true)
+  // Friday 8 pm to Sunday 9 pm is closed.
+  expect(isTradingHours(Date.parse('2026-11-21T00:59:00Z'))).toBe(true)
+  expect(isTradingHours(Date.parse('2026-11-21T01:00:00Z'))).toBe(false)
   expect(isTradingHours(Date.parse('2026-11-21T15:00:00Z'))).toBe(false)
+  expect(isTradingHours(Date.parse('2026-11-23T01:59:00Z'))).toBe(false)
+  expect(isTradingHours(Date.parse('2026-11-23T02:00:00Z'))).toBe(true)
 })
 
 test('splits the week into days by New York date, each starting at its open', () => {
@@ -93,15 +101,15 @@ test('splits the week into days by New York date, each starting at its open', ()
 })
 
 test('says when trading opens again', () => {
-  expect(opensNote(Date.parse('2026-11-21T02:00:00Z'))).toBe('closed · opens Mon 4:00 am')
-  expect(opensNote(Date.parse('2026-11-20T02:00:00Z'))).toBe('closed · opens Fri 4:00 am')
+  expect(opensNote(Date.parse('2026-11-21T02:00:00Z'))).toBe('closed · opens Sun 9:00 pm')
+  expect(opensNote(Date.parse('2026-11-20T01:30:00Z'))).toBe('closed · opens Thu 9:00 pm')
 })
 
 test('draws the week as one line with a mark between each day, and the note', () => {
-  const picture = weekSvg({ symbol: 'ANT', days: [[90, 91], [92, 93], [94, 95]] }, 'closed · opens Mon 4:00 am')
+  const picture = weekSvg({ symbol: 'ANT', days: [[90, 91], [92, 93], [94, 95]] }, 'closed · opens Sun 9:00 pm')
 
   expect(picture.match(/V\d/g)?.length).toBe(2)
-  expect(picture).toContain('>closed · opens Mon 4:00 am</text>')
+  expect(picture).toContain('>closed · opens Sun 9:00 pm</text>')
 })
 
 test('joins one day to the next with a straight stroke, so the overnight jump shows', () => {
@@ -112,22 +120,22 @@ test('joins one day to the next with a straight stroke, so the overnight jump sh
 })
 
 test('grays out the day after the close and says when trading opens', () => {
-  const picture = chartSvg({ symbol: 'ANT', baseLabel: 'prev close', base: 83, price: 98.7, points: [83.5, 98.7] }, 'closed · opens Fri 4:00 am')
+  const picture = chartSvg({ symbol: 'ANT', baseLabel: 'prev close', base: 83, price: 98.7, points: [83.5, 98.7] }, 'closed · opens Thu 9:00 pm')
 
   expect(picture).not.toContain('#3f9d6e')
-  expect(picture).toContain('>closed · opens Fri 4:00 am</text>')
+  expect(picture).toContain('>closed · opens Thu 9:00 pm</text>')
 })
 
-test('opens again the next morning on a weeknight, and after the weekend on Friday night', () => {
+test('opens again within the hour on a weeknight, and after the weekend on Friday night', () => {
   const hours = (from: string) => (nextOpen(Date.parse(from)) - Date.parse(from)) / 3_600_000
 
-  expect(hours('2026-11-20T01:30:00Z')).toBeLessThan(12)
+  expect(hours('2026-11-20T01:30:00Z')).toBeLessThan(1)
   expect(hours('2026-11-21T01:30:00Z')).toBeGreaterThan(12)
 })
 
 test('a full extended day stays under the app limit of 131,072 characters', () => {
   const points = Array.from({ length: 960 }, (_, index) => 100 + Math.sin(index / 7) * 3 + (index % 5) * 0.37)
-  const svg = chartSvg({ symbol: 'ANT', base: 100, baseLabel: 'prev close', price: points.at(-1)!, points }, 'closed · opens Mon 4:00 am')
+  const svg = chartSvg({ symbol: 'ANT', base: 100, baseLabel: 'prev close', price: points.at(-1)!, points }, 'closed · opens Sun 9:00 pm')
 
   expect(svg.length).toBeLessThan(131_072)
   expect(svg.match(/ d="M/g)?.length).toBe(2)
